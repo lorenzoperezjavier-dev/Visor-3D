@@ -155,12 +155,12 @@
         visor.updateHotspot({ name: 'hotspot-b', position: posStr, normal: normStr });
         puntoB.style.display = 'block';
 
-        // Calcular distancia euclidiana (1 unidad glTF = 1 metro = 1000 mm)
+        // Calcular distancia euclidiana
         const dx = coordsB.x - coordsA.x;
         const dy = coordsB.y - coordsA.y;
         const dz = coordsB.z - coordsA.z;
         const distanciaMetros = Math.sqrt(dx*dx + dy*dy + dz*dz);
-        const distanciaMilimetros = (distanciaMetros * 1000).toFixed(2);
+        const distanciaMilimetros = distanciaMetros.toFixed(2);
 
         // Posicionar etiqueta en el punto medio
         const midX = (coordsA.x + coordsB.x) / 2;
