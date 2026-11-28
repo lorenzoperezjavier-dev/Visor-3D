@@ -1,0 +1,25 @@
+name: Actualizar lista de modelos
+on:
+  push:
+    paths:
+      - '**.glb'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  generar-lista:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Crear modelos.json
+        run: |
+          ls -1 *.glb 2>/dev/null | jq -R -s -c 'split("\n")[:-1]' > modelos.json
+      - name: Guardar lista
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@github.com"
+          git add modelos.json
+          git diff --staged --quiet || git commit -m "Actualizar lista de modelos"
+          git push
