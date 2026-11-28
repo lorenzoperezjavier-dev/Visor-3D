@@ -9,10 +9,15 @@
     body { margin: 0; background-color: #e0e4e8; font-family: sans-serif; display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
     model-viewer { width: 100%; flex-grow: 1; background-color: #d8dee4; }
     
-    /* Controles superiores */
+    /* Barra superior de controles y selector */
     .controles {
-      position: absolute; top: 15px; left: 15px; z-index: 10;
+      position: absolute; top: 15px; left: 15px; right: 15px; z-index: 10;
       display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
+    }
+    select {
+      padding: 10px 14px; border: 1px solid #bbb; border-radius: 6px;
+      font-size: 14px; font-weight: bold; background-color: #ffffff; color: #222;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.2); cursor: pointer; max-width: 260px;
     }
     button {
       padding: 10px 16px; border: none; border-radius: 6px;
@@ -50,6 +55,9 @@
 <body>
 
   <div class="controles">
+    <select id="selector-modelos">
+      <option value="">Cargando lista de diseños...</option>
+    </select>
     <button id="btn-medir">📏 Activar Medición</button>
     <button id="btn-limpiar">🗑️ Borrar</button>
   </div>
@@ -72,12 +80,17 @@
     </svg>
   </model-viewer>
   
-  <div class="info" id="mensaje">Cargando modelo...</div>
+  <div class="info" id="mensaje">Selecciona un modelo de la lista superior</div>
 
   <script>
+    const USUARIO_GITHUB = "lorenzoperezjavier-dev";
+    const REPO_GITHUB = "Visor-3D";
+
     const parametros = new URLSearchParams(window.location.search);
-    const archivo = parametros.get('modelo');
+    const modeloURL = parametros.get('modelo');
+    
     const visor = document.getElementById('visor');
+    const selector = document.getElementById('selector-modelos');
     const mensaje = document.getElementById('mensaje');
     const btnMedir = document.getElementById('btn-medir');
     const btnLimpiar = document.getElementById('btn-limpiar');
@@ -91,16 +104,66 @@
     let coordsA = null;
     let coordsB = null;
 
-    // 1. Cargar modelo desde URL
-    if (archivo) {
-      visor.src = archivo;
-      document.title = "Visor 3D - " + archivo;
-      mensaje.innerHTML = "Mostrando: <b>" + archivo + "</b>";
-    } else {
-      visor.style.display = "none";
-      btnMedir.style.display = "none";
-      mensaje.innerHTML = "Agrega <b>?modelo=nombre_del_archivo.glb</b> al final del enlace.";
+    // Función para cargar un modelo y limpiar medidas anteriores
+    function cargarModelo(nombreArchivo) {
+      if (!nombreArchivo) return;
+      limpiarMedidas();
+      visor.style.display = "block";
+      btnMedir.style.display = "inline-block";
+      visor.src = nombreArchivo;
+      document.title = "Visor 3D - " + nombreArchivo;
+      mensaje.innerHTML = "Mostrando: <b>" + nombreArchivo + "</b>";
+      
+      // Actualizar la URL sin recargar la página (útil para generar QR directo)
+      const nuevaURL = new URL(window.location);
+      nuevaURL.searchParams.set('modelo', nombreArchivo);
+      window.history.replaceState({}, '', nuevaURL);
     }
+
+    // 1. Obtener automáticamente la lista de archivos .glb desde la API de GitHub
+    async function obtenerListaModelos() {
+      try {
+        const respuesta = await fetch(`https://github.com{USUARIO_GITHUB}/${REPO_GITHUB}/contents/`);
+        const archivos = await respuesta.json();
+        
+        // Filtrar solo archivos que terminan en .glb
+        const modelosGLB = archivos.filter(item => item.name.toLowerCase().endsWith('.glb'));
+        
+        selector.innerHTML = "";
+        
+        if (modelosGLB.length === 0) {
+          selector.innerHTML = '<option value="">No hay archivos .glb</option>';
+          return;
+        }
+
+        modelosGLB.forEach(modelo => {
+          const opcion = document.createElement('option');
+          opcion.value = modelo.name;
+          // Mostrar nombre limpio sin la extensión .glb en la lista
+          opcion.textContent = "📦 " + modelo.name.replace(/\.glb$/i, '');
+          selector.appendChild(opcion);
+        });
+
+        // Si venía un modelo en el enlace QR, seleccionarlo; si no, abrir el primero de la lista
+        if (modeloURL) {
+          selector.value = modeloURL;
+          cargarModelo(modeloURL);
+        } else {
+          selector.value = modelosGLB[0].name;
+          cargarModelo(modelosGLB[0].name);
+        }
+
+      } catch (error) {
+        // Respaldo si no hay conexión con la API de GitHub
+        selector.innerHTML = '<option value="">Error al cargar lista</option>';
+        if (modeloURL) cargarModelo(modeloURL);
+      }
+    }
+
+    // Cambiar de diseño al elegir otro en el menú desplegable
+    selector.addEventListener('change', (e) => {
+      cargarModelo(e.target.value);
+    });
 
     // 2. Activar / Desactivar modo medición
     btnMedir.addEventListener('click', () => {
@@ -109,15 +172,14 @@
       btnMedir.textContent = modoMedicion ? "🛑 Salir de Medición" : "📏 Activar Medición";
       
       if (modoMedicion) {
-        visor.removeAttribute('auto-rotate');
         mensaje.innerHTML = "Toca el <b>Punto A</b> sobre el modelo 3D";
       } else {
-        mensaje.innerHTML = "Mostrando: <b>" + archivo + "</b>";
+        mensaje.innerHTML = "Mostrando: <b>" + selector.value + "</b>";
       }
     });
 
-    // 3. Limpiar puntos
-    btnLimpiar.addEventListener('click', () => {
+    // 3. Limpiar puntos y líneas
+    function limpiarMedidas() {
       coordsA = null;
       coordsB = null;
       puntoA.style.display = 'none';
@@ -125,6 +187,10 @@
       etiqueta.style.display = 'none';
       linea.style.display = 'none';
       btnLimpiar.style.display = 'none';
+    }
+
+    btnLimpiar.addEventListener('click', () => {
+      limpiarMedidas();
       if (modoMedicion) mensaje.innerHTML = "Toca el <b>Punto A</b> sobre el modelo 3D";
     });
 
@@ -139,7 +205,6 @@
       const normStr = `${hit.normal.x}m ${hit.normal.y}m ${hit.normal.z}m`;
 
       if (!coordsA || (coordsA && coordsB)) {
-        // Marcar Punto A
         coordsA = hit.position;
         coordsB = null;
         visor.updateHotspot({ name: 'hotspot-a', position: posStr, normal: normStr });
@@ -150,19 +215,16 @@
         btnLimpiar.style.display = 'inline-block';
         mensaje.innerHTML = "Ahora toca el <b>Punto B</b> sobre el modelo 3D";
       } else {
-        // Marcar Punto B y calcular distancia
         coordsB = hit.position;
         visor.updateHotspot({ name: 'hotspot-b', position: posStr, normal: normStr });
         puntoB.style.display = 'block';
 
-        // Calcular distancia euclidiana
+        // Calcular distancia en milímetros (1 unidad = 1 mm)
         const dx = coordsB.x - coordsA.x;
         const dy = coordsB.y - coordsA.y;
         const dz = coordsB.z - coordsA.z;
-        const distanciaMetros = Math.sqrt(dx*dx + dy*dy + dz*dz);
-        const distanciaMilimetros = distanciaMetros.toFixed(2);
+        const distanciaMilimetros = Math.sqrt(dx*dx + dy*dy + dz*dz).toFixed(2);
 
-        // Posicionar etiqueta en el punto medio
         const midX = (coordsA.x + coordsB.x) / 2;
         const midY = (coordsA.y + coordsB.y) / 2;
         const midZ = (coordsA.z + coordsB.z) / 2;
@@ -194,7 +256,7 @@
     }
 
     visor.addEventListener('camera-change', actualizarLinea2D);
-  </script>
+
 
 </body>
 </html>
