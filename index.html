@@ -6,16 +6,25 @@
   <title>Visor 3D - KOMPAS-3D</title>
   <script type="module" src="https://googleapis.com"></script>
   <style>
-    body { margin: 0; background-color: #f4f4f9; font-family: sans-serif; display: flex; flex-direction: column; height: 100vh; }
-    model-viewer { width: 100%; flex-grow: 1; background-color: #ffffff; }
-    .info { text-align: center; padding: 12px; color: #333; font-size: 14px; background: #eee; border-top: 1px solid #ddd; }
-    .aviso { text-align: center; padding: 40px 20px; color: #555; }
+    body { margin: 0; background-color: #e0e4e8; font-family: sans-serif; display: flex; flex-direction: column; height: 100vh; }
+    model-viewer { width: 100%; flex-grow: 1; background-color: #d8dee4; }
+    .info { text-align: center; padding: 12px; color: #222; font-size: 14px; background: #fff; border-top: 1px solid #ccc; }
   </style>
 </head>
 <body>
 
-  <model-viewer id="visor" alt="Modelo 3D" auto-rotate camera-controls ar shadow-intensity="1"></model-viewer>
-  <div class="info" id="mensaje">Usa un dedo para rotar y dos dedos para hacer zoom</div>
+  <model-viewer 
+    id="visor" 
+    alt="Modelo 3D" 
+    auto-rotate 
+    camera-controls 
+    ar 
+    environment-image="neutral"
+    exposure="1.2"
+    shadow-intensity="1">
+  </model-viewer>
+  
+  <div class="info" id="mensaje">Cargando modelo...</div>
 
   <script>
     const parametros = new URLSearchParams(window.location.search);
@@ -27,9 +36,13 @@
       visor.src = archivo;
       document.title = "Visor 3D - " + archivo;
       mensaje.innerHTML = "Mostrando: <b>" + archivo + "</b> (1 dedo: rotar | 2 dedos: zoom)";
+      
+      visor.addEventListener('error', (e) => {
+        mensaje.innerHTML = "<span style='color:red;'>Error al cargar el archivo: " + archivo + ". Revisa que el nombre sea exacto.</span>";
+      });
     } else {
       visor.style.display = "none";
-      mensaje.innerHTML = "Agrega <b>?modelo=nombre_del_archivo.glb</b> al final del enlace para ver una pieza.";
+      mensaje.innerHTML = "Agrega <b>?modelo=nombre_del_archivo.glb</b> al final del enlace.";
     }
   </script>
 
