@@ -6,23 +6,32 @@
   <title>Visor 3D - KOMPAS-3D</title>
   <script type="module" src="https://googleapis.com"></script>
   <style>
-    body { margin: 0; background-color: #f4f4f9; font-family: sans-serif; }
-    model-viewer { width: 100vw; height: 90vh; background-color: #ffffff; }
-    .info { text-align: center; padding: 10px; color: #333; font-size: 14px; }
+    body { margin: 0; background-color: #f4f4f9; font-family: sans-serif; display: flex; flex-direction: column; height: 100vh; }
+    model-viewer { width: 100%; flex-grow: 1; background-color: #ffffff; }
+    .info { text-align: center; padding: 12px; color: #333; font-size: 14px; background: #eee; border-top: 1px solid #ddd; }
+    .aviso { text-align: center; padding: 40px 20px; color: #555; }
   </style>
 </head>
 <body>
 
-  <model-viewer 
-    src="pieza1.glb" 
-    alt="Modelo 3D de KOMPAS" 
-    auto-rotate 
-    camera-controls 
-    ar 
-    shadow-intensity="1">
-  </model-viewer>
+  <model-viewer id="visor" alt="Modelo 3D" auto-rotate camera-controls ar shadow-intensity="1"></model-viewer>
+  <div class="info" id="mensaje">Usa un dedo para rotar y dos dedos para hacer zoom</div>
 
-  <div class="info">Usa un dedo para rotar y dos dedos para hacer zoom</div>
+  <script>
+    const parametros = new URLSearchParams(window.location.search);
+    const archivo = parametros.get('modelo');
+    const visor = document.getElementById('visor');
+    const mensaje = document.getElementById('mensaje');
+
+    if (archivo) {
+      visor.src = archivo;
+      document.title = "Visor 3D - " + archivo;
+      mensaje.innerHTML = "Mostrando: <b>" + archivo + "</b> (1 dedo: rotar | 2 dedos: zoom)";
+    } else {
+      visor.style.display = "none";
+      mensaje.innerHTML = "Agrega <b>?modelo=nombre_del_archivo.glb</b> al final del enlace para ver una pieza.";
+    }
+  </script>
 
 </body>
 </html>
