@@ -4,24 +4,72 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Visor 3D - KOMPAS-3D</title>
-<script type="module" src="model-viewer.min.js"></script>
+  <script type="module" src="model-viewer.min.js"></script>
   <style>
-    body { margin: 0; background-color: #e0e4e8; font-family: sans-serif; display: flex; flex-direction: column; height: 100vh; }
+    body { margin: 0; background-color: #e0e4e8; font-family: sans-serif; display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
     model-viewer { width: 100%; flex-grow: 1; background-color: #d8dee4; }
-    .info { text-align: center; padding: 12px; color: #222; font-size: 14px; background: #fff; border-top: 1px solid #ccc; }
+    
+    /* Controles superiores */
+    .controles {
+      position: absolute; top: 15px; left: 15px; z-index: 10;
+      display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
+    }
+    button {
+      padding: 10px 16px; border: none; border-radius: 6px;
+      font-size: 14px; font-weight: bold; cursor: pointer;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.2); transition: 0.2s;
+    }
+    #btn-medir { background-color: #ffffff; color: #222; }
+    #btn-medir.activo { background-color: #007bff; color: #ffffff; }
+    #btn-limpiar { background-color: #ff4d4d; color: #ffffff; display: none; }
+
+    /* Puntos y etiqueta de medida */
+    .punto {
+      width: 12px; height: 12px; border-radius: 50%;
+      background: #ff3b30; border: 2px solid #ffffff;
+      box-shadow: 0 0 4px rgba(0,0,0,0.6); pointer-events: none;
+      transform: translate(-50%, -50%);
+    }
+    .etiqueta-distancia {
+      background: rgba(0, 0, 0, 0.85); color: #fff;
+      padding: 4px 10px; border-radius: 4px; font-size: 13px;
+      font-weight: bold; pointer-events: none; white-space: nowrap;
+      transform: translate(-50%, -150%);
+    }
+
+    /* Línea conectora SVG */
+    svg.lineas {
+      position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+      pointer-events: none;
+    }
+    line { stroke: #ff3b30; stroke-width: 2.5; stroke-dasharray: 4; }
+
+    .info { text-align: center; padding: 12px; color: #222; font-size: 14px; background: #fff; border-top: 1px solid #ccc; z-index: 10; }
   </style>
 </head>
 <body>
 
+  <div class="controles">
+    <button id="btn-medir">📏 Activar Medición</button>
+    <button id="btn-limpiar">🗑️ Borrar</button>
+  </div>
+
   <model-viewer 
     id="visor" 
     alt="Modelo 3D" 
-    auto-rotate 
     camera-controls 
     ar 
     environment-image="neutral"
     exposure="1.2"
     shadow-intensity="1">
+    
+    <button slot="hotspot-a" class="punto" data-position="0 0 0" data-normal="0 1 0" style="display:none;"></button>
+    <button slot="hotspot-b" class="punto" data-position="0 0 0" data-normal="0 1 0" style="display:none;"></button>
+    <div slot="hotspot-etiqueta" class="etiqueta-distancia" data-position="0 0 0" data-normal="0 1 0" style="display:none;">0 mm</div>
+
+    <svg class="lineas">
+      <line id="linea-medida" x1="0" y1="0" x2="0" y2="0" style="display:none;"></line>
+    </svg>
   </model-viewer>
   
   <div class="info" id="mensaje">Cargando modelo...</div>
@@ -31,16 +79,123 @@
     const archivo = parametros.get('modelo');
     const visor = document.getElementById('visor');
     const mensaje = document.getElementById('mensaje');
+    const btnMedir = document.getElementById('btn-medir');
+    const btnLimpiar = document.getElementById('btn-limpiar');
 
+    const puntoA = visor.querySelector('[slot="hotspot-a"]');
+    const puntoB = visor.querySelector('[slot="hotspot-b"]');
+    const etiqueta = visor.querySelector('[slot="hotspot-etiqueta"]');
+    const linea = document.getElementById('linea-medida');
+
+    let modoMedicion = false;
+    let coordsA = null;
+    let coordsB = null;
+
+    // 1. Cargar modelo desde URL
     if (archivo) {
       visor.src = archivo;
       document.title = "Visor 3D - " + archivo;
-      mensaje.innerHTML = "Mostrando: <b>" + archivo + "</b> (1 dedo: rotar | 2 dedos: zoom)";
+      mensaje.innerHTML = "Mostrando: <b>" + archivo + "</b>";
     } else {
       visor.style.display = "none";
+      btnMedir.style.display = "none";
       mensaje.innerHTML = "Agrega <b>?modelo=nombre_del_archivo.glb</b> al final del enlace.";
     }
+
+    // 2. Activar / Desactivar modo medición
+    btnMedir.addEventListener('click', () => {
+      modoMedicion = !modoMedicion;
+      btnMedir.classList.toggle('activo', modoMedicion);
+      btnMedir.textContent = modoMedicion ? "🛑 Salir de Medición" : "📏 Activar Medición";
+      
+      if (modoMedicion) {
+        visor.removeAttribute('auto-rotate');
+        mensaje.innerHTML = "Toca el <b>Punto A</b> sobre el modelo 3D";
+      } else {
+        mensaje.innerHTML = "Mostrando: <b>" + archivo + "</b>";
+      }
+    });
+
+    // 3. Limpiar puntos
+    btnLimpiar.addEventListener('click', () => {
+      coordsA = null;
+      coordsB = null;
+      puntoA.style.display = 'none';
+      puntoB.style.display = 'none';
+      etiqueta.style.display = 'none';
+      linea.style.display = 'none';
+      btnLimpiar.style.display = 'none';
+      if (modoMedicion) mensaje.innerHTML = "Toca el <b>Punto A</b> sobre el modelo 3D";
+    });
+
+    // 4. Detectar clics/toques en la superficie 3D
+    visor.addEventListener('click', (evento) => {
+      if (!modoMedicion) return;
+
+      const hit = visor.positionAndNormalFromPoint(evento.clientX, evento.clientY);
+      if (!hit) return;
+
+      const posStr = `${hit.position.x}m ${hit.position.y}m ${hit.position.z}m`;
+      const normStr = `${hit.normal.x}m ${hit.normal.y}m ${hit.normal.z}m`;
+
+      if (!coordsA || (coordsA && coordsB)) {
+        // Marcar Punto A
+        coordsA = hit.position;
+        coordsB = null;
+        visor.updateHotspot({ name: 'hotspot-a', position: posStr, normal: normStr });
+        puntoA.style.display = 'block';
+        puntoB.style.display = 'none';
+        etiqueta.style.display = 'none';
+        linea.style.display = 'none';
+        btnLimpiar.style.display = 'inline-block';
+        mensaje.innerHTML = "Ahora toca el <b>Punto B</b> sobre el modelo 3D";
+      } else {
+        // Marcar Punto B y calcular distancia
+        coordsB = hit.position;
+        visor.updateHotspot({ name: 'hotspot-b', position: posStr, normal: normStr });
+        puntoB.style.display = 'block';
+
+        // Calcular distancia euclidiana (1 unidad glTF = 1 metro = 1000 mm)
+        const dx = coordsB.x - coordsA.x;
+        const dy = coordsB.y - coordsA.y;
+        const dz = coordsB.z - coordsA.z;
+        const distanciaMetros = Math.sqrt(dx*dx + dy*dy + dz*dz);
+        const distanciaMilimetros = (distanciaMetros * 1000).toFixed(2);
+
+        // Posicionar etiqueta en el punto medio
+        const midX = (coordsA.x + coordsB.x) / 2;
+        const midY = (coordsA.y + coordsB.y) / 2;
+        const midZ = (coordsA.z + coordsB.z) / 2;
+        visor.updateHotspot({
+          name: 'hotspot-etiqueta',
+          position: `${midX}m ${midY}m ${midZ}m`,
+          normal: normStr
+        });
+
+        etiqueta.textContent = `${distanciaMilimetros} mm`;
+        etiqueta.style.display = 'block';
+        linea.style.display = 'block';
+        actualizarLinea2D();
+        mensaje.innerHTML = `Distancia medida: <b>${distanciaMilimetros} mm</b> (Toca otro punto para nueva medida)`;
+      }
+    });
+
+    // 5. Mantener la línea dibujada al rotar o hacer zoom
+    function actualizarLinea2D() {
+      if (!coordsA || !coordsB) return;
+      const rectA = puntoA.getBoundingClientRect();
+      const rectB = puntoB.getBoundingClientRect();
+      const rectVisor = visor.getBoundingClientRect();
+
+      linea.setAttribute('x1', rectA.left - rectVisor.left);
+      linea.setAttribute('y1', rectA.top - rectVisor.top);
+      linea.setAttribute('x2', rectB.left - rectVisor.left);
+      linea.setAttribute('y2', rectB.top - rectVisor.top);
+    }
+
+    visor.addEventListener('camera-change', actualizarLinea2D);
   </script>
 
 </body>
 </html>
+
