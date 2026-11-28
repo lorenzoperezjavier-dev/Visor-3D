@@ -10,7 +10,6 @@
     body { margin: 0; background-color: #e0e4e8; font-family: sans-serif; display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
     model-viewer { width: 100%; flex-grow: 1; background-color: #d8dee4; }
     
-    /* Верхняя панель управления и выбора */
     .controles {
       position: absolute; top: 15px; left: 15px; right: 15px; z-index: 10;
       display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
@@ -29,7 +28,6 @@
     #btn-medir.activo { background-color: #007bff; color: #ffffff; }
     #btn-limpiar { background-color: #ff4d4d; color: #ffffff; display: none; }
 
-    /* Точки и метка расстояния */
     .punto {
       width: 12px; height: 12px; border-radius: 50%;
       background: #ff3b30; border: 2px solid #ffffff;
@@ -43,7 +41,6 @@
       transform: translate(-50%, -150%);
     }
 
-    /* Соединительная линия SVG */
     svg.lineas {
       position: absolute; top: 0; left: 0; width: 100%; height: 100%;
       pointer-events: none;
@@ -57,7 +54,7 @@
 
   <div class="controles">
     <select id="selector-modelos">
-      <option value="">Поиск моделей на GitHub...</option>
+      <option value="">Загрузка списка...</option>
     </select>
     <button id="btn-medir">📏 Измерить</button>
     <button id="btn-limpiar">🗑️ Очистить</button>
@@ -84,9 +81,6 @@
   <div class="info" id="mensaje">Загрузка каталога...</div>
 
   <script>
-    const USUARIO_GITHUB = "lorenzoperezjavier-dev";
-    const REPO_GITHUB = "Visor-3D";
-
     const parametros = new URLSearchParams(window.location.search);
     const modeloURL = parametros.get('modelo');
     
@@ -105,7 +99,6 @@
     let coordsA = null;
     let coordsB = null;
 
-    // Загрузка модели и обновление адресной строки
     function cargarModelo(nombreArchivo) {
       if (!nombreArchivo) return;
       limpiarMedidas();
@@ -118,41 +111,37 @@
       window.history.replaceState({}, '', nuevaURL);
     }
 
-    // Автоматическое получение списка всех .glb файлов из репозитория
+    // Чтение локального файла modelos.json
     async function obtenerListaModelos() {
       try {
-        const respuesta = await fetch(`https://github.com{USUARIO_GITHUB}/${REPO_GITHUB}/contents/?t=${Date.now()}`);
-        if (!respuesta.ok) throw new Error("Ошибка HTTP: " + respuesta.status);
+        const respuesta = await fetch(`modelos.json?t=${Date.now()}`);
+        if (!respuesta.ok) throw new Error("Нет файла modelos.json");
         
-        const archivos = await respuesta.json();
-        const modelosGLB = archivos.filter(item => item.name.toLowerCase().endsWith('.glb'));
-        
+        const modelosGLB = await respuesta.json();
         selector.innerHTML = "";
         
         if (modelosGLB.length === 0) {
-          selector.innerHTML = '<option value="">Нет файлов .glb в папке</option>';
-          mensaje.innerHTML = "Загрузите файл <b>.glb</b> в репозиторий Visor-3D";
+          selector.innerHTML = '<option value="">Нет файлов .glb</option>';
           return;
         }
 
-        modelosGLB.forEach(modelo => {
+        modelosGLB.forEach(nombre => {
           const opcion = document.createElement('option');
-          opcion.value = modelo.name;
-          opcion.textContent = "📦 " + modelo.name.replace(/\.glb$/i, '');
+          opcion.value = nombre;
+          opcion.textContent = "📦 " + nombre.replace(/\.glb$/i, '');
           selector.appendChild(opcion);
         });
 
-        // Выбор модели из QR-ссылки или первой модели в списке
-        const inicial = modeloURL || modelosGLB[0].name;
+        const inicial = modeloURL || modelosGLB[0];
         selector.value = inicial;
         cargarModelo(inicial);
 
       } catch (error) {
-        selector.innerHTML = '<option value="">Список недоступен</option>';
+        selector.innerHTML = '<option value="">Список обновляется...</option>';
         if (modeloURL) {
           cargarModelo(modeloURL);
         } else {
-          mensaje.innerHTML = "Не удалось загрузить список. Добавьте <b>?modelo=имя.glb</b> в ссылку.";
+          mensaje.innerHTML = "Загрузите .glb файл или подождите 1 минуту для обновления списка.";
         }
       }
     }
@@ -161,7 +150,6 @@
       cargarModelo(e.target.value);
     });
 
-    // Включение / выключение режима измерения
     btnMedir.addEventListener('click', () => {
       modoMedicion = !modoMedicion;
       btnMedir.classList.toggle('activo', modoMedicion);
@@ -174,7 +162,6 @@
       }
     });
 
-    // Очистка точек и линий
     function limpiarMedidas() {
       coordsA = null;
       coordsB = null;
@@ -190,7 +177,6 @@
       if (modoMedicion) mensaje.innerHTML = "Укажите <b>точку А</b> на 3D-модели";
     });
 
-    // Определение нажатий на поверхность 3D-модели
     visor.addEventListener('click', (evento) => {
       if (!modoMedicion) return;
 
@@ -251,7 +237,6 @@
 
     visor.addEventListener('camera-change', actualizarLinea2D);
 
-    // Запуск автоматической загрузки списка
     obtenerListaModelos();
   </script>
 
