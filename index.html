@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Visor 3D - KOMPAS-3D</title>
-  <script type="module" src="https://googleapis.com"></script>
+  <script type="module" src="https://unpkg.com"></script>
   <style>
     body { margin: 0; background-color: #e0e4e8; font-family: sans-serif; display: flex; flex-direction: column; height: 100vh; }
     model-viewer { width: 100%; flex-grow: 1; background-color: #d8dee4; }
@@ -36,10 +36,6 @@
       visor.src = archivo;
       document.title = "Visor 3D - " + archivo;
       mensaje.innerHTML = "Mostrando: <b>" + archivo + "</b> (1 dedo: rotar | 2 dedos: zoom)";
-      
-      visor.addEventListener('error', (e) => {
-        mensaje.innerHTML = "<span style='color:red;'>Error al cargar el archivo: " + archivo + ". Revisa que el nombre sea exacto.</span>";
-      });
     } else {
       visor.style.display = "none";
       mensaje.innerHTML = "Agrega <b>?modelo=nombre_del_archivo.glb</b> al final del enlace.";
